@@ -30,14 +30,17 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.util.HashMap;
 
-import org.apache.commons.digester.Digester;
-import org.apache.commons.digester.ObjectCreationFactory;
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.apache.struts.apps.mailreader.dao.Subscription;
 import org.apache.struts.apps.mailreader.dao.User;
 import org.apache.struts.apps.mailreader.dao.UserDatabase;
-import org.xml.sax.Attributes;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 
 /**
@@ -164,19 +167,43 @@ public class MemoryUserDatabase implements UserDatabase {
             fis = new FileInputStream(pathname);
             bis = new BufferedInputStream(fis);
 
-            // Construct a digester to use for parsing
-            Digester digester = new Digester();
-            digester.push(this);
-            digester.setValidating(false);
-            digester.addFactoryCreate
-                ("database/user",
-                 new MemoryUserCreationFactory(this));
-            digester.addFactoryCreate
-                ("database/user/subscription",
-                 new MemorySubscriptionCreationFactory());
-
             // Parse the input stream to initialize our database
-            digester.parse(bis);
+            DocumentBuilderFactory factory =
+                DocumentBuilderFactory.newInstance();
+            factory.setValidating(false);
+            factory.setNamespaceAware(false);
+            DocumentBuilder builder = factory.newDocumentBuilder();
+            // Ignore any external DTDs that may be referenced
+            builder.setEntityResolver((publicId, systemId) ->
+                new org.xml.sax.InputSource(new java.io.StringReader("")));
+            Document document = builder.parse(bis);
+
+            Element root = document.getDocumentElement();
+            NodeList userNodes = root.getElementsByTagName("user");
+            for (int i = 0; i < userNodes.getLength(); i++) {
+                Element userElement = (Element) userNodes.item(i);
+                User user = createUser(userElement.getAttribute("username"));
+                user.setFromAddress(attr(userElement, "fromAddress"));
+                user.setFullName(attr(userElement, "fullName"));
+                user.setPassword(attr(userElement, "password"));
+                user.setReplyToAddress(attr(userElement, "replyToAddress"));
+
+                NodeList subNodes =
+                    userElement.getElementsByTagName("subscription");
+                for (int j = 0; j < subNodes.getLength(); j++) {
+                    Element subElement = (Element) subNodes.item(j);
+                    Subscription subscription =
+                        user.createSubscription(attr(subElement, "host"));
+                    String autoConnect = subElement.getAttribute("autoConnect");
+                    subscription.setAutoConnect(
+                        "true".equalsIgnoreCase(autoConnect)
+                            || "yes".equalsIgnoreCase(autoConnect));
+                    subscription.setPassword(attr(subElement, "password"));
+                    subscription.setType(attr(subElement, "type"));
+                    subscription.setUsername(attr(subElement, "username"));
+                }
+            }
+
             bis.close();
             bis = null;
             fis = null;
@@ -201,6 +228,17 @@ public class MemoryUserDatabase implements UserDatabase {
 
         }
 
+    }
+
+    /**
+     * Return the named attribute of the element, or <code>null</code> if the
+     * attribute is not present (instead of an empty string).
+     */
+    private static String attr(Element element, String name) {
+        if (!element.hasAttribute(name)) {
+            return null;
+        }
+        return element.getAttribute(name);
     }
 
 
@@ -307,79 +345,5 @@ public class MemoryUserDatabase implements UserDatabase {
         return this.open;
     }
 
-
-
-
-}
-
-
-/**
- * Digester object creation factory for subscription instances.
- */
-class MemorySubscriptionCreationFactory implements ObjectCreationFactory {
-
-    private Digester digester = null;
-
-    public Digester getDigester() {
-        return (this.digester);
-    }
-
-    public void setDigester(Digester digester) {
-        this.digester = digester;
-    }
-
-    public Object createObject(Attributes attributes) {
-        String host = attributes.getValue("host");
-        User user = (User) digester.peek();
-        Subscription subscription = user.createSubscription(host);
-        String autoConnect = attributes.getValue("autoConnect");
-        if (autoConnect == null) {
-            autoConnect = "false";
-        }
-        if ("true".equalsIgnoreCase(autoConnect) ||
-            "yes".equalsIgnoreCase(autoConnect)) {
-            subscription.setAutoConnect(true);
-        } else {
-            subscription.setAutoConnect(false);
-        }
-        subscription.setPassword(attributes.getValue("password"));
-        subscription.setType(attributes.getValue("type"));
-        subscription.setUsername(attributes.getValue("username"));
-        return (subscription);
-    }
-
-}
-
-
-/**
- * Digester object creation factory for user instances.
- */
-class MemoryUserCreationFactory implements ObjectCreationFactory {
-
-    public MemoryUserCreationFactory(MemoryUserDatabase database) {
-        this.database = database;
-    }
-
-    private MemoryUserDatabase database = null;
-
-    private Digester digester = null;
-
-    public Digester getDigester() {
-        return (this.digester);
-    }
-
-    public void setDigester(Digester digester) {
-        this.digester = digester;
-    }
-
-    public Object createObject(Attributes attributes) {
-        String username = attributes.getValue("username");
-        User user = database.createUser(username);
-        user.setFromAddress(attributes.getValue("fromAddress"));
-        user.setFullName(attributes.getValue("fullName"));
-        user.setPassword(attributes.getValue("password"));
-        user.setReplyToAddress(attributes.getValue("replyToAddress"));
-        return (user);
-    }
 
 }

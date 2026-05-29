@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <title th:text="#{index.title}">MailReader Demonstration Application</title>
+    <link rel="stylesheet" type="text/css" th:href="@{/base.css}"/>
+</head>
+<body>
+<h3 th:text="#{index.heading}">MailReader Demonstration Application Options</h3>
+<ul>
+    <li><a th:href="@{/EditRegistration}" th:text="#{index.registration}">Register</a></li>
+    <li><a th:href="@{/Logon}" th:text="#{index.logon}">Log on</a></li>
+</ul>
+
+<h3 th:text="#{language.options}">Language Options</h3>
+<ul>
+    <li><a th:href="@{/Locale(language='en')}" th:text="#{language.english}">English</a></li>
+    <li><a th:href="@{/Locale(language='ja')}" th:text="#{language.japanese}">Japanese</a></li>
+    <li><a th:href="@{/Locale(language='ru')}" th:text="#{language.russian}">Russian</a></li>
+</ul>
+
+<hr/>
+
+<p><img th:src="@{/struts-power.gif}" th:alt="#{struts.logo.alt}"/></p>
+
+<p><a th:href="@{/Tour}" th:text="#{index.tour}">Tour</a></p>
+
+</body>
+</html>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <title th:text="#{mainMenu.title}">Main Menu</title>
+    <link rel="stylesheet" type="text/css" th:href="@{/base.css}"/>
+</head>
+<body>
+<h3><span th:text="#{mainMenu.heading}">Main Menu Options for </span>
+    <span th:text="${user.fullName}">User</span></h3>
+<ul>
+    <li><a th:href="@{/EditRegistration}" th:text="#{mainMenu.registration}">Edit registration</a></li>
+    <li><a th:href="@{/Logoff}" th:text="#{mainMenu.logoff}">Log off</a></li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <title th:text="#{logon.title}">Logon</title>
+</head>
+<body>
+
+<form th:action="@{/SubmitLogon}" th:object="${logonForm}" method="post">
+
+    <div th:if="${#fields.hasAnyErrors()}">
+        <h3 style="color:red" th:text="#{errors.header}">Validation Error</h3>
+        <p th:text="#{errors.heading}">You must correct the following error(s):</p>
+        <ul>
+            <li th:each="e : ${#fields.allErrors()}" th:text="${e}">error</li>
+        </ul>
+        <hr/>
+    </div>
+
+    <table border="0" width="100%">
+        <tr>
+            <th align="right"><label th:text="#{prompt.username}">Username</label>:</th>
+            <td align="left">
+                <input type="text" th:field="*{username}" size="16" maxlength="18"/>
+            </td>
+        </tr>
+        <tr>
+            <th align="right"><label th:text="#{prompt.password.alternate}">Password</label>:</th>
+            <td align="left">
+                <input type="password" th:field="*{password}" size="16" maxlength="18"/>
+            </td>
+        </tr>
+        <tr>
+            <td align="right"><input type="submit" value="Submit"/></td>
+            <td align="left"><input type="reset"/></td>
+        </tr>
+    </table>
+
+</form>
+
+<div th:replace="~{fragments/common :: footer}"></div>
+</body>
+</html>

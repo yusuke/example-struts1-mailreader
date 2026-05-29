@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Page footer, replacing Footer.jsp -->
+<div th:fragment="footer">
+    <hr/>
+    <p><a th:href="@{/Welcome}" th:text="#{index.title}">MailReader</a></p>
+</div>
+
+</body>
+</html>
