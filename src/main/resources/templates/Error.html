@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Unexpected Error</title>
+    <link rel="stylesheet" type="text/css" th:href="@{/base.css}" href="/base.css"/>
+</head>
+<body>
+
+<h3>An unexpected error has occured</h3>
+
+<ul th:if="${ERROR}">
+    <li th:each="msg : ${ERROR}" th:text="${msg}">error message</li>
+</ul>
+
+<p th:if="${message}" th:text="${message}">exception message</p>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+</body>
+</html>

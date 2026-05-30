@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:if="${subscriptionForm.task == 'Create'}" th:text="#{subscription.title.create}">Create New Mail Subscription</title>
+    <title th:if="${subscriptionForm.task == 'Delete'}" th:text="#{subscription.title.delete}">Delete Existing Mail Subscription</title>
+    <title th:if="${subscriptionForm.task == 'Edit'}" th:text="#{subscription.title.edit}">Edit Existing Mail Subscription</title>
+    <link rel="stylesheet" type="text/css" th:href="@{/base.css}" href="/base.css"/>
+</head>
+
+<body bgcolor="white">
+
+<form th:action="@{/SaveSubscription}" th:object="${subscriptionForm}" method="post">
+<input type="hidden" th:field="*{task}"/>
+
+<div th:if="${#fields.hasAnyErrors()}">
+    <h3 style="color:red">Validation Error</h3>
+    <ul>
+        <li th:each="err : ${#fields.allErrors()}" th:text="${err}">error</li>
+    </ul>
+</div>
+
+<table border="0" width="100%">
+
+<tr>
+    <th align="right"><span th:text="#{prompt.username}">Username</span>:</th>
+    <td align="left" th:text="${user.username}">user</td>
+</tr>
+
+<tr>
+    <th align="right"><span th:text="#{prompt.mailHostname}">Mail Server</span>:</th>
+    <td align="left">
+        <input th:if="${subscriptionForm.task == 'Create'}" type="text" th:field="*{host}" size="50"/>
+        <th:block th:unless="${subscriptionForm.task == 'Create'}">
+            <input type="hidden" th:field="*{host}"/>
+            <span th:text="*{host}">host</span>
+        </th:block>
+    </td>
+</tr>
+
+<tr>
+    <th align="right"><span th:text="#{prompt.mailUsername}">Mail Username</span>:</th>
+    <td align="left"><input type="text" th:field="*{username}" size="50"/></td>
+</tr>
+
+<tr>
+    <th align="right"><span th:text="#{prompt.mailPassword}">Mail Password</span>:</th>
+    <td align="left"><input type="password" th:field="*{password}" size="50"/></td>
+</tr>
+
+<tr>
+    <th align="right"><span th:text="#{prompt.mailServerType}">Server Type</span>:</th>
+    <td align="left">
+        <select th:field="*{type}">
+            <option th:each="st : ${serverTypes}" th:value="${st.value}" th:text="${st.label}">type</option>
+        </select>
+    </td>
+</tr>
+
+<tr>
+    <th align="right"><span th:text="#{prompt.autoConnect}">Auto Connect</span>:</th>
+    <td align="left"><input type="checkbox" th:field="*{autoConnect}"/></td>
+</tr>
+
+<tr>
+    <td align="right">
+        <input th:if="${subscriptionForm.task == 'Delete'}" type="submit" name="_save"
+               th:value="#{button.confirm}" value="Confirm"/>
+        <input th:unless="${subscriptionForm.task == 'Delete'}" type="submit" name="_save"
+               th:value="#{button.save}" value="Save"/>
+    </td>
+    <td align="left">
+        <input th:unless="${subscriptionForm.task == 'Delete'}" type="reset"
+               th:value="#{button.reset}" value="Reset"/>
+        &nbsp;
+        <input type="submit" name="_cancel" th:value="#{button.cancel}" value="Cancel"/>
+    </td>
+</tr>
+
+</table>
+
+</form>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

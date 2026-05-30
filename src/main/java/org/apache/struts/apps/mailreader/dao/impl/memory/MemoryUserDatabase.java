@@ -1,72 +1,68 @@
 /*
- * $Id$
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
  *
- * Licensed to the Apache Software Foundation (ASF) under one
- * or more contributor license agreements.  See the NOTICE file
- * distributed with this work for additional information
- * regarding copyright ownership.  The ASF licenses this file
- * to you under the Apache License, Version 2.0 (the
- * "License"); you may not use this file except in compliance
- * with the License.  You may obtain a copy of the License at
+ *      http://www.apache.org/licenses/LICENSE-2.0
  *
- *  http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing,
- * software distributed under the License is distributed on an
- * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied.  See the License for the
- * specific language governing permissions and limitations
- * under the License.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 package org.apache.struts.apps.mailreader.dao.impl.memory;
 
 
-import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Map;
 
-import org.apache.commons.digester.Digester;
-import org.apache.commons.digester.ObjectCreationFactory;
-import org.apache.commons.logging.Log;
-import org.apache.commons.logging.LogFactory;
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+
 import org.apache.struts.apps.mailreader.dao.Subscription;
 import org.apache.struts.apps.mailreader.dao.User;
 import org.apache.struts.apps.mailreader.dao.UserDatabase;
-import org.xml.sax.Attributes;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 
 /**
  * <p>Concrete implementation of {@link UserDatabase} for an in-memory
  * database backed by an XML data file.</p>
  *
- * @version $Rev$ $Date$
- * @since Struts 1.1
+ * <p>The original Struts implementation loaded the data file with Apache
+ * Commons Digester. This Spring Boot migration replaces Digester with the
+ * JDK's built-in DOM parser so that no legacy Struts/Commons dependencies are
+ * required.</p>
  */
-
 public class MemoryUserDatabase implements UserDatabase {
-
-
-    // ----------------------------------------------------------- Constructors
-
-
-    // ----------------------------------------------------- Instance Variables
 
 
     /**
      * Logging output for this user database instance.
      */
-    private Log log = LogFactory.getLog(this.getClass());
+    private final Logger log = LoggerFactory.getLogger(this.getClass());
 
 
     /**
      * The {@link User}s associated with this UserDatabase, keyed by username.
      */
-    private HashMap users = new HashMap();
+    private final Map<String, User> users = new HashMap<>();
 
     private boolean open = false;
 
@@ -116,12 +112,10 @@ public class MemoryUserDatabase implements UserDatabase {
                                                    username + "'");
             }
             if (log.isTraceEnabled()) {
-                log.trace("Creating user '" + username + "'");
+                log.trace("Creating user '{}'", username);
             }
             MemoryUser user = new MemoryUser(this, username);
-            synchronized (users) {
-                users.put(username, user);
-            }
+            users.put(username, user);
             return (user);
         }
 
@@ -129,10 +123,10 @@ public class MemoryUserDatabase implements UserDatabase {
 
 
     // See interface for Javadoc
-    public User findUser(String username)  {
+    public User findUser(String username) {
 
         synchronized (users) {
-            return ((User) users.get(username));
+            return users.get(username);
         }
 
     }
@@ -142,65 +136,77 @@ public class MemoryUserDatabase implements UserDatabase {
     public User[] findUsers() {
 
         synchronized (users) {
-            User results[] = new User[users.size()];
-            return ((User[]) users.values().toArray(results));
+            return users.values().toArray(new User[0]);
         }
 
     }
 
 
-    // See interface for Javadoc
+    /**
+     * <p>Load the database contents from the configured {@link #pathname}.</p>
+     */
     public void open() throws Exception {
 
-        FileInputStream fis = null;
-        BufferedInputStream bis = null;
-
-        try {
-
-            // Acquire an input stream to our database file
-            if (log.isDebugEnabled()) {
-                log.debug("Loading database from '" + pathname + "'");
-            }
-            fis = new FileInputStream(pathname);
-            bis = new BufferedInputStream(fis);
-
-            // Construct a digester to use for parsing
-            Digester digester = new Digester();
-            digester.push(this);
-            digester.setValidating(false);
-            digester.addFactoryCreate
-                ("database/user",
-                 new MemoryUserCreationFactory(this));
-            digester.addFactoryCreate
-                ("database/user/subscription",
-                 new MemorySubscriptionCreationFactory());
-
-            // Parse the input stream to initialize our database
-            digester.parse(bis);
-            bis.close();
-            bis = null;
-            fis = null;
-            this.open = true;
-
-        } catch (Exception e) {
-
-            log.error("Loading database from '" + pathname + "':", e);
-            throw e;
-
-        } finally {
-
-            if (bis != null) {
-                try {
-                    bis.close();
-                } catch (Throwable t) {
-                    // do nothing
-                }
-                bis = null;
-                fis = null;
-            }
-
+        if (log.isDebugEnabled()) {
+            log.debug("Loading database from '{}'", pathname);
         }
 
+        try (InputStream is = new FileInputStream(pathname)) {
+            load(is);
+            this.open = true;
+        } catch (Exception e) {
+            log.error("Loading database from '{}'", pathname, e);
+            throw e;
+        }
+
+    }
+
+
+    /**
+     * <p>Populate this database by parsing the supplied XML input stream.</p>
+     *
+     * @param is the XML stream describing the database contents
+     * @throws Exception if the stream cannot be parsed
+     */
+    public void load(InputStream is) throws Exception {
+
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(false);
+        DocumentBuilder builder = factory.newDocumentBuilder();
+        Document document = builder.parse(is);
+
+        Element root = document.getDocumentElement();
+        NodeList userNodes = root.getElementsByTagName("user");
+        for (int i = 0; i < userNodes.getLength(); i++) {
+            Element userElement = (Element) userNodes.item(i);
+            User user = createUser(userElement.getAttribute("username"));
+            user.setFromAddress(attr(userElement, "fromAddress"));
+            user.setFullName(attr(userElement, "fullName"));
+            user.setPassword(attr(userElement, "password"));
+            user.setReplyToAddress(attr(userElement, "replyToAddress"));
+
+            NodeList subNodes = userElement.getElementsByTagName("subscription");
+            for (int j = 0; j < subNodes.getLength(); j++) {
+                Element subElement = (Element) subNodes.item(j);
+                Subscription subscription =
+                        user.createSubscription(subElement.getAttribute("host"));
+                String autoConnect = subElement.getAttribute("autoConnect");
+                subscription.setAutoConnect(
+                        "true".equalsIgnoreCase(autoConnect)
+                                || "yes".equalsIgnoreCase(autoConnect));
+                subscription.setPassword(attr(subElement, "password"));
+                subscription.setType(attr(subElement, "type"));
+                subscription.setUsername(attr(subElement, "username"));
+            }
+        }
+
+    }
+
+    /**
+     * Return the named attribute value, or {@code null} if it was not present.
+     */
+    private static String attr(Element element, String name) {
+        return element.hasAttribute(name) ? element.getAttribute(name) : null;
     }
 
 
@@ -212,7 +218,7 @@ public class MemoryUserDatabase implements UserDatabase {
                 ("User not associated with this database");
         }
         if (log.isTraceEnabled()) {
-            log.trace("Removing user '" + user.getUsername() + "'");
+            log.trace("Removing user '{}'", user.getUsername());
         }
         synchronized (users) {
             users.remove(user.getUsername());
@@ -224,33 +230,31 @@ public class MemoryUserDatabase implements UserDatabase {
     // See interface for Javadoc
     public void save() throws Exception {
 
+        if (pathname == null) {
+            // No persistent backing file configured; data lives in memory only.
+            return;
+        }
+
         if (log.isDebugEnabled()) {
-            log.debug("Saving database to '" + pathname + "'");
+            log.debug("Saving database to '{}'", pathname);
         }
         File fileNew = new File(pathnameNew);
-        PrintWriter writer = null;
 
-        try {
-
-            // Configure our PrintWriter
-            FileOutputStream fos = new FileOutputStream(fileNew);
-            OutputStreamWriter osw = new OutputStreamWriter(fos);
-            writer = new PrintWriter(osw);
+        try (PrintWriter writer = new PrintWriter(
+                new OutputStreamWriter(new FileOutputStream(fileNew),
+                        StandardCharsets.UTF_8))) {
 
             // Print the file prolog
             writer.println("<?xml version='1.0'?>");
             writer.println("<database>");
 
             // Print entries for each defined user and associated subscriptions
-            User yusers[] = findUsers();
-            for (int i = 0; i < yusers.length; i++) {
+            for (User user : findUsers()) {
                 writer.print("  ");
-                writer.println(yusers[i]);
-                Subscription subscriptions[] =
-                    yusers[i].getSubscriptions();
-                for (int j = 0; j < subscriptions.length; j++) {
+                writer.println(user);
+                for (Subscription subscription : user.getSubscriptions()) {
                     writer.print("    ");
-                    writer.println(subscriptions[j]);
+                    writer.println(subscription);
                     writer.print("    ");
                     writer.println("</subscription>");
                 }
@@ -263,22 +267,11 @@ public class MemoryUserDatabase implements UserDatabase {
 
             // Check for errors that occurred while printing
             if (writer.checkError()) {
-                writer.close();
-                fileNew.delete();
-                throw new IOException
-                    ("Saving database to '" + pathname + "'");
+                throw new IOException("Saving database to '" + pathname + "'");
             }
-            writer.close();
-            writer = null;
-
         } catch (IOException e) {
-
-            if (writer != null) {
-                writer.close();
-            }
             fileNew.delete();
             throw e;
-
         }
 
 
@@ -305,81 +298,6 @@ public class MemoryUserDatabase implements UserDatabase {
 
     public boolean isOpen() {
         return this.open;
-    }
-
-
-
-
-}
-
-
-/**
- * Digester object creation factory for subscription instances.
- */
-class MemorySubscriptionCreationFactory implements ObjectCreationFactory {
-
-    private Digester digester = null;
-
-    public Digester getDigester() {
-        return (this.digester);
-    }
-
-    public void setDigester(Digester digester) {
-        this.digester = digester;
-    }
-
-    public Object createObject(Attributes attributes) {
-        String host = attributes.getValue("host");
-        User user = (User) digester.peek();
-        Subscription subscription = user.createSubscription(host);
-        String autoConnect = attributes.getValue("autoConnect");
-        if (autoConnect == null) {
-            autoConnect = "false";
-        }
-        if ("true".equalsIgnoreCase(autoConnect) ||
-            "yes".equalsIgnoreCase(autoConnect)) {
-            subscription.setAutoConnect(true);
-        } else {
-            subscription.setAutoConnect(false);
-        }
-        subscription.setPassword(attributes.getValue("password"));
-        subscription.setType(attributes.getValue("type"));
-        subscription.setUsername(attributes.getValue("username"));
-        return (subscription);
-    }
-
-}
-
-
-/**
- * Digester object creation factory for user instances.
- */
-class MemoryUserCreationFactory implements ObjectCreationFactory {
-
-    public MemoryUserCreationFactory(MemoryUserDatabase database) {
-        this.database = database;
-    }
-
-    private MemoryUserDatabase database = null;
-
-    private Digester digester = null;
-
-    public Digester getDigester() {
-        return (this.digester);
-    }
-
-    public void setDigester(Digester digester) {
-        this.digester = digester;
-    }
-
-    public Object createObject(Attributes attributes) {
-        String username = attributes.getValue("username");
-        User user = database.createUser(username);
-        user.setFromAddress(attributes.getValue("fromAddress"));
-        user.setFullName(attributes.getValue("fullName"));
-        user.setPassword(attributes.getValue("password"));
-        user.setReplyToAddress(attributes.getValue("replyToAddress"));
-        return (user);
     }
 
 }

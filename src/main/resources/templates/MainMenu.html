@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="#{mainMenu.title}">MailReader Demonstration Application - Main Menu</title>
+    <link rel="stylesheet" type="text/css" th:href="@{/base.css}" href="/base.css"/>
+</head>
+
+<body>
+<h3><span th:text="#{mainMenu.heading}">Main Menu Options for </span> <span th:text="${user.fullName}">User</span></h3>
+<ul>
+    <li><a th:href="@{/EditRegistration}" th:text="#{mainMenu.registration}">Edit your user registration profile</a></li>
+    <li><a th:href="@{/Logoff}" th:text="#{mainMenu.logoff}">Log off MailReader Demonstration Application</a></li>
+</ul>
+</body>
+</html>

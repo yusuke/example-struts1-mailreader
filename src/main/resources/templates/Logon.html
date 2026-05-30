@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="#{logon.title}">MailReader Demonstration Application - Logon</title>
+    <link rel="stylesheet" type="text/css" th:href="@{/base.css}" href="/base.css"/>
+</head>
+
+<body>
+
+<form th:action="@{/SubmitLogon}" th:object="${logonForm}" method="post">
+
+    <div th:if="${#fields.hasAnyErrors()}">
+        <h3 style="color:red">Validation Error</h3>
+        <ul>
+            <li th:each="err : ${#fields.allErrors()}" th:text="${err}">error</li>
+        </ul>
+    </div>
+
+    <table border="0" width="100%">
+
+        <tr>
+            <th align="right">
+                <span th:text="#{prompt.username}">Username</span>:
+            </th>
+            <td align="left">
+                <input type="text" th:field="*{username}" size="16" maxlength="18"/>
+            </td>
+        </tr>
+
+        <tr>
+            <th align="right">
+                <span th:text="#{prompt.password.alt}">Password</span>:
+            </th>
+            <td align="left">
+                <input type="password" th:field="*{password}" size="16" maxlength="18"/>
+            </td>
+        </tr>
+
+        <tr>
+            <td align="right">
+                <input type="submit" name="Submit" value="Submit"/>
+            </td>
+            <td align="left">
+                <input type="reset"/>
+            </td>
+        </tr>
+
+    </table>
+
+</form>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>

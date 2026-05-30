@@ -14,7 +14,7 @@ main() {
 
 build() {
   (cd $PROJECT_BASE_DIR
-    mvn clean package -U
+    ./gradlew clean build
   )
 }
 

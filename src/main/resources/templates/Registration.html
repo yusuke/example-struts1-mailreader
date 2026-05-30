@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:if="${registrationForm.task == 'Create'}" th:text="#{registration.title.create}">Register</title>
+    <title th:if="${registrationForm.task == 'Edit'}" th:text="#{registration.title.edit}">Edit Registration</title>
+    <link rel="stylesheet" type="text/css" th:href="@{/base.css}" href="/base.css"/>
+</head>
+
+<body bgcolor="white">
+
+<form th:action="@{/SaveRegistration}" th:object="${registrationForm}" method="post">
+    <input type="hidden" th:field="*{task}"/>
+    <input type="hidden" name="token" th:value="${token}"/>
+
+    <div th:if="${#fields.hasAnyErrors()}">
+        <h3 style="color:red">Validation Error</h3>
+        <ul>
+            <li th:each="err : ${#fields.allErrors()}" th:text="${err}">error</li>
+        </ul>
+    </div>
+
+    <table border="0" width="100%">
+
+        <tr>
+            <th align="right"><span th:text="#{prompt.username}">Username</span>:</th>
+            <td align="left">
+                <input th:if="${registrationForm.task == 'Create'}" type="text"
+                       th:field="*{username}" size="16" maxlength="16"/>
+                <th:block th:if="${registrationForm.task == 'Edit'}">
+                    <input type="hidden" th:field="*{username}"/>
+                    <span th:text="*{username}">user</span>
+                </th:block>
+            </td>
+        </tr>
+
+        <tr>
+            <th align="right"><span th:text="#{prompt.password}">Password</span>:</th>
+            <td align="left"><input type="password" th:field="*{password}" size="16" maxlength="16"/></td>
+        </tr>
+
+        <tr>
+            <th align="right"><span th:text="#{prompt.password2}">(Repeat) Password</span>:</th>
+            <td align="left"><input type="password" th:field="*{password2}" size="16" maxlength="16"/></td>
+        </tr>
+
+        <tr>
+            <th align="right"><span th:text="#{prompt.fullName}">Full Name</span>:</th>
+            <td align="left"><input type="text" th:field="*{fullName}" size="50"/></td>
+        </tr>
+
+        <tr>
+            <th align="right"><span th:text="#{prompt.fromAddress}">From Address</span>:</th>
+            <td align="left"><input type="text" th:field="*{fromAddress}" size="50"/></td>
+        </tr>
+
+        <tr>
+            <th align="right"><span th:text="#{prompt.replyToAddress}">Reply To Address</span>:</th>
+            <td align="left"><input type="text" th:field="*{replyToAddress}" size="50"/></td>
+        </tr>
+
+        <tr>
+            <td align="right">
+                <input type="submit" name="_save" th:value="#{button.save}" value="Save"/>
+            </td>
+            <td align="left">
+                <input type="reset" th:value="#{button.reset}" value="Reset"/>
+                &nbsp;
+                <input type="submit" name="_cancel" th:value="#{button.cancel}" value="Cancel"/>
+            </td>
+        </tr>
+
+    </table>
+</form>
+
+<div th:if="${registrationForm.task == 'Edit'}">
+
+    <div align="center">
+        <h3 th:text="#{heading.subscriptions}">Current Subscriptions</h3>
+    </div>
+
+    <table border="1" width="100%">
+
+        <tr>
+            <th align="center" width="30%" th:text="#{heading.host}">Host Name</th>
+            <th align="center" width="25%" th:text="#{heading.user}">User Name</th>
+            <th align="center" width="10%" th:text="#{heading.type}">Server Type</th>
+            <th align="center" width="10%" th:text="#{heading.autoConnect}">Auto</th>
+            <th align="center" width="15%" th:text="#{heading.action}">Action</th>
+        </tr>
+
+        <tr th:each="subscription : ${user.subscriptions}">
+            <td align="left" th:text="${subscription.host}">host</td>
+            <td align="left" th:text="${subscription.username}">user</td>
+            <td align="center" th:text="${subscription.type}">type</td>
+            <td align="center" th:text="${subscription.autoConnect}">auto</td>
+            <td align="center">
+                <a th:href="@{/DeleteSubscription(host=${subscription.host})}"
+                   th:text="#{registration.deleteSubscription}">Delete</a>
+                &nbsp;
+                <a th:href="@{/EditSubscription(host=${subscription.host})}"
+                   th:text="#{registration.editSubscription}">Edit</a>
+            </td>
+        </tr>
+
+    </table>
+
+    <a th:href="@{/EditSubscription}" th:text="#{registration.addSubscription}">Add</a>
+
+</div>
+
+<div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>
